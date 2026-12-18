@@ -11,7 +11,7 @@ function topo(rota) {
 const redes = () => `<div class="duo">${[["instagram", "Instagram"], ["facebook", "Facebook"]].filter(([k]) => U.link(cfg[k])).map(([k, n]) => `<a class="btn sec" target="_blank" rel="noopener" href="${esc(cfg[k])}">${n}</a>`).join("")}</div>`;
 const barra = e => `<div class="barra"><i style="width:${(ETAPAS.indexOf(e) + 1) / ETAPAS.length * 100}%"></i></div>`;
 const campo = (rotulo, nome, tipo = "text", extra = "required") => `<label>${rotulo}<input name="${nome}" type="${tipo}" ${extra}></label>`;
-const ordem = (a, b) => String(a.criado_em || "").localeCompare(String(b.criado_em || ""));
+const ordem = (a, b) => String(a.criado_em || "").localeCompare(String(b.criado_em || "")); 
 function enviar(fn) {
   const f = tela.querySelector("form");
   f.onsubmit = async ev => { ev.preventDefault(); const b = f.querySelector("button"); b.disabled = true;
