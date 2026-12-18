@@ -33,14 +33,42 @@ const telas = {
     const [o] = id ? await DB.list("obras", { id }) : [];
     if (!o || !(o.portfolio || eu?.admin || (eu && o.cliente_id === eu.id)))
       return `<h1>Obra não encontrada</h1><p class="sub">Esta obra não existe ou não está disponível para visitantes.</p><a class="btn sec" href="#/">Voltar ao início</a>`;
-    const midias = await Promise.all((await DB.list("fotos", { obra_id: o.id })).sort(ordem).map(async f => ({ tipo: f.tipo, u: await DB.url("obras", f.path) })));
-    const fotos = midias.filter(m => m.tipo !== "video" && m.u), videos = midias.filter(m => m.tipo === "video" && m.u);
-    return `<a href="#/">← Todas as obras</a><h1>${esc(o.nome)}</h1>
-      <p class="sub">${esc([o.cliente_exibicao, o.bairro].filter(Boolean).join(" · "))}</p>
-      <section class="card pad">${barra(o.etapa)}<span class="sub">Etapa atual: ${esc(o.etapa)}</span></section>
+    const [posts, arquivos] = await Promise.all([DB.list("obra_posts", { obra_id: o.id }).catch(() => []), DB.list("fotos", { obra_id: o.id })]);
+    const m = (await Promise.all(arquivos.sort(ordem).map(async f => ({ tipo: f.tipo, post: f.post_id, u: await DB.url("obras", f.path) })))).filter(x => x.u);
+    const capa = m.find(x => x.tipo !== "video"), galeria = m.filter(x => !x.post), porPost = pid => m.filter(x => x.post === pid);
+    posts.sort((a, b) => String(b.data).localeCompare(String(a.data)) || String(b.criado_em).localeCompare(String(a.criado_em)));
+    const i = Math.max(0, ETAPAS.indexOf(o.etapa)), fim = o.etapa === "Concluído";
+    const datas = posts.map(p => p.data).filter(Boolean).sort();
+    const dias = datas.length ? Math.max(1, Math.round((new Date((fim ? datas[datas.length - 1] : U.hoje()) + "T12:00:00") - new Date(datas[0] + "T12:00:00")) / 864e5) + 1) : 0;
+    const grade = l => l.length ? `<div class="ob-g n${Math.min(l.length, 3)}">${l.map(x => x.tipo === "video"
+      ? `<video src="${esc(x.u)}" controls playsinline preload="metadata"></video>`
+      : `<a href="${esc(x.u)}" target="_blank" rel="noopener"><img src="${esc(x.u)}" alt="Foto da obra ${esc(o.nome)}" loading="lazy"></a>`).join("")}</div>` : "";
+    const passos = `<div class="ob-passos">${ETAPAS.map((e, n) => { const f = fim || n < i, a = !fim && n === i;
+      return `<div class="ob-p ${f ? "f" : a ? "a" : ""}"><span class="ob-d">${f ? "✓" : n + 1}</span><small>${esc(e)}</small></div>`; }).join("")}</div>`;
+    return `<style>
+      .ob-pill{font-size:12px;padding:3px 10px;border-radius:999px;background:#ecece7;color:#555}
+      .ob-passos{display:flex;margin:6px 0 4px}.ob-p{flex:1;text-align:center;position:relative;font-size:12px;color:#666}
+      .ob-p::before{content:"";position:absolute;top:13px;left:-50%;width:100%;height:2px;background:#d4d4cf}.ob-p:first-child::before{display:none}
+      .ob-p.f::before,.ob-p.a::before{background:#2c2c2c}
+      .ob-d{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;width:26px;height:26px;margin:0 auto 4px;border-radius:50%;border:1.5px solid #bdbdb6;background:#fff;font-size:12px}
+      .ob-p small{display:block}.ob-p.f .ob-d{background:#2c2c2c;border-color:#2c2c2c;color:#fff}
+      .ob-p.a .ob-d{background:#F4B800;border-color:#F4B800;color:#2c2c2c;font-weight:600}.ob-p.a small{color:#2c2c2c;font-weight:600}
+      .ob-post{border-top:1px solid #e5e5e0;padding:14px 0}.ob-post:first-of-type{border-top:0}
+      .ob-ph{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+      .ob-tag{font-size:12px;padding:2px 10px;border-radius:999px;background:#ecece7;color:#555}
+      .ob-g{display:grid;grid-template-columns:1fr 1fr;gap:6px}.ob-g.n1{grid-template-columns:1fr}.ob-g.n3>*:first-child{grid-column:1/-1}
+      .ob-g a{display:block}.ob-g img,.ob-g video{width:100%;height:150px;object-fit:cover;border-radius:8px;display:block;background:#000}
+      .ob-g video{object-fit:contain}.ob-g.n1 img,.ob-g.n1 video{height:auto;max-height:420px}.ob-g.n3>*:first-child img,.ob-g.n3>video:first-child{height:220px}
+    </style>
+      <a href="#/">← Todas as obras</a>
+      ${capa ? `<img src="${esc(capa.u)}" alt="${esc(o.nome)}" style="width:100%;height:200px;object-fit:cover;border-radius:12px;display:block;margin:10px 0">` : ""}
+      <h1>${esc(o.nome)}</h1><p class="sub">${esc([o.cliente_exibicao, o.bairro].filter(Boolean).join(" · "))}</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">${dias ? `<span class="ob-pill">${dias} ${dias === 1 ? "dia" : "dias"} de obra</span>` : ""}${posts.length ? `<span class="ob-pill">${posts.length} ${posts.length === 1 ? "publicação" : "publicações"}</span>` : ""}</div>
+      <section class="card pad">${passos}</section>
       ${o.descricao ? `<section class="card pad"><h2>Sobre a obra</h2><p style="white-space:pre-line">${esc(o.descricao)}</p></section>` : ""}
-      ${videos.length ? `<h2>Vídeos</h2><div class="grade">${videos.map(v => `<video class="midia" src="${esc(v.u)}" controls playsinline preload="metadata"></video>`).join("")}</div>` : ""}
-      <h2>Fotos</h2>${fotos.length ? `<div class="fotos">${fotos.map((f, n) => `<figure><a href="${esc(f.u)}" target="_blank" rel="noopener"><img src="${esc(f.u)}" alt="Foto ${n + 1} da obra ${esc(o.nome)}" loading="lazy"></a></figure>`).join("")}</div>` : '<p class="sub">Ainda não há fotos.</p>'}
+      <h2>Diário da obra</h2>
+      ${posts.length ? `<section class="card pad">${posts.map(p => `<article class="ob-post"><div class="ob-ph"><strong>${data(p.data)}</strong>${p.etapa ? `<span class="ob-tag">${esc(p.etapa)}</span>` : ""}</div>${p.texto ? `<p style="white-space:pre-line;margin:0 0 10px">${esc(p.texto)}</p>` : ""}${grade(porPost(p.id))}</article>`).join("")}</section>` : '<p class="sub">Ainda não há publicações.</p>'}
+      ${galeria.length ? `<h2>Galeria</h2><section class="card pad">${grade(galeria)}</section>` : ""}
       <a class="btn" href="#/visita">Quero uma obra como esta — solicitar visita</a>`;
   },
   async feed() {
