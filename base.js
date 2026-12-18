@@ -52,7 +52,7 @@ function supa() {
   return {
     async list(t, eq = {}) { return ok(await s.from(t).select("*").match(eq)); },
     async add(t, o) { return ok(await s.from(t).insert(o).select().single()); },
-    async put(t, o) { return ok(await s.from(t).upsert(o).select().single()); },
+    async put(t, o) { return ok(await s.from(t).upsert(o).select().single()); }, 
     async del(t, id) { ok(await s.from(t).delete().eq("id", id)); },
     async upload(bucket, pasta, file) {
       const path = `${pasta}/${uid()}.${(file.name.split(".").pop() || "bin").toLowerCase()}`;
