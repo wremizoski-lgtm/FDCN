@@ -78,7 +78,7 @@ const telas = {
     const l = await DB.list("obras", { cliente_id: eu.id });
     const c = await Promise.all(l.map(async o => {
       const fotos = await Promise.all((await DB.list("fotos", { obra_id: o.id })).filter(f => f.tipo !== "video").map(f => DB.url("obras", f.path)));
-      const i = ETAPAS.indexOf(o.etapa), fim = o.etapa === "Concluída";
+      const i = ETAPAS.indexOf(o.etapa), fim = o.etapa === "Concluído";
       return `<section class="card pad"><h2>${esc(o.nome)}</h2><ul class="etapas">${ETAPAS.slice(0, -1).map((e, n) => `<li class="${fim || n < i ? "feita" : n === i ? "atual" : ""}">${e} · ${fim || n < i ? "concluída" : n === i ? "em andamento" : "a fazer"}</li>`).join("")}</ul>
         <strong>Fotos da obra</strong><div class="fotos">${fotos.map((u, n) => `<figure><a href="${esc(u)}" target="_blank"><img src="${esc(u)}" alt="Foto ${n + 1}"></a></figure>`).join("")}</div>${fotos.length ? "" : '<p class="sub">Ainda não há fotos.</p>'}
         <a class="btn sec" href="#/obra/${esc(o.id)}">Ver página da obra</a></section>`;
