@@ -11,7 +11,7 @@ function topo(rota) {
 const redes = () => `<div class="duo">${[["instagram", "Instagram"], ["facebook", "Facebook"]].filter(([k]) => U.link(cfg[k])).map(([k, n]) => `<a class="btn sec" target="_blank" rel="noopener" href="${esc(cfg[k])}">${n}</a>`).join("")}</div>`;
 const barra = e => `<div class="barra"><i style="width:${(ETAPAS.indexOf(e) + 1) / ETAPAS.length * 100}%"></i></div>`;
 const campo = (rotulo, nome, tipo = "text", extra = "required") => `<label>${rotulo}<input name="${nome}" type="${tipo}" ${extra}></label>`;
-const ordem = (a, b) => String(a.criado_em || "").localeCompare(String(b.criado_em || "")); 
+const ordem = (a, b) => String(a.criado_em || "").localeCompare(String(b.criado_em || ""));
 function enviar(fn) {
   const f = tela.querySelector("form");
   f.onsubmit = async ev => { ev.preventDefault(); const b = f.querySelector("button"); b.disabled = true;
@@ -33,7 +33,8 @@ const telas = {
     const [o] = id ? await DB.list("obras", { id }) : [];
     if (!o || !(o.portfolio || eu?.admin || (eu && o.cliente_id === eu.id)))
       return `<h1>Obra não encontrada</h1><p class="sub">Esta obra não existe ou não está disponível para visitantes.</p><a class="btn sec" href="#/">Voltar ao início</a>`;
-    const [posts, arquivos] = await Promise.all([DB.list("obra_posts", { obra_id: o.id }).catch(() => []), DB.list("fotos", { obra_id: o.id })]);
+    let erroPosts = "";
+    const [posts, arquivos] = await Promise.all([DB.list("obra_posts", { obra_id: o.id }).catch(e => { erroPosts = e.message; return []; }), DB.list("fotos", { obra_id: o.id })]);
     const m = (await Promise.all(arquivos.sort(ordem).map(async f => ({ tipo: f.tipo, post: f.post_id, u: await DB.url("obras", f.path) })))).filter(x => x.u);
     const capa = m.find(x => x.tipo !== "video"), galeria = m.filter(x => !x.post), porPost = pid => m.filter(x => x.post === pid);
     posts.sort((a, b) => String(b.data).localeCompare(String(a.data)) || String(b.criado_em).localeCompare(String(a.criado_em)));
@@ -67,7 +68,7 @@ const telas = {
       <section class="card pad">${passos}</section>
       ${o.descricao ? `<section class="card pad"><h2>Sobre a obra</h2><p style="white-space:pre-line">${esc(o.descricao)}</p></section>` : ""}
       <h2>Diário da obra</h2>
-      ${posts.length ? `<section class="card pad">${posts.map(p => `<article class="ob-post"><div class="ob-ph"><strong>${data(p.data)}</strong>${p.etapa ? `<span class="ob-tag">${esc(p.etapa)}</span>` : ""}</div>${p.texto ? `<p style="white-space:pre-line;margin:0 0 10px">${esc(p.texto)}</p>` : ""}${grade(porPost(p.id))}</article>`).join("")}</section>` : '<p class="sub">Ainda não há publicações.</p>'}
+      ${posts.length ? `<section class="card pad">${posts.map(p => `<article class="ob-post"><div class="ob-ph"><strong>${data(p.data)}</strong>${p.etapa ? `<span class="ob-tag">${esc(p.etapa)}</span>` : ""}</div>${p.texto ? `<p style="white-space:pre-line;margin:0 0 10px">${esc(p.texto)}</p>` : ""}${grade(porPost(p.id))}</article>`).join("")}</section>` : (erroPosts ? `<p class="sub">Não foi possível carregar o diário: ${esc(erroPosts)}</p>` : '<p class="sub">Ainda não há publicações.</p>')}
       ${galeria.length ? `<h2>Galeria</h2><section class="card pad">${grade(galeria)}</section>` : ""}
       <a class="btn" href="#/visita">Quero uma obra como esta — solicitar visita</a>`;
   },
